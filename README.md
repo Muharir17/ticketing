@@ -1,69 +1,117 @@
-# CodeIgniter 4 Application Starter
+# SmartPass API — Backend E-Ticketing (CodeIgniter 4)
 
-## What is CodeIgniter?
+Backend untuk modul praktikum **SmartPass Mobile** — implementasi kontrak REST API
+section 6 PRD (lihat `../product_requirements_document_smartpass_mobile.md`) sekaligus
+**admin panel web** untuk mengelola event, order, tiket, dan user.
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+## Tech Stack
 
-This repository holds a composer-installable app starter.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+- **PHP** ^8.2
+- **CodeIgniter** ^4.7
+- **MySQL** / MariaDB
+- Autentikasi API: **Bearer token** (tabel `api_tokens`, pengganti Sanctum)
+- Autentikasi admin panel: **session web** + CSRF protection
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+## Fitur
 
-You can read the [user guide](https://codeigniter.com/user_guide/)
-corresponding to the latest version of the framework.
-
-## Installation & updates
-
-`composer create-project codeigniter4/appstarter` then `composer update` whenever
-there is a new release of the framework.
-
-When updating, check the release notes to see if there are any changes you might need to apply
-to your `app` folder. The affected files can be copied or merged from
-`vendor/codeigniter4/framework/app`.
+- REST API v1: login, katalog event, pemesanan tiket, upload bukti bayar, e-ticket, validasi QR
+- Role user: `customer` (pembeli), `officer` (validator tiket di gerbang), `admin` (panel web)
+- Admin panel: dashboard statistik, CRUD event, monitoring order & bukti transfer, reset status tiket, daftar user
+- Seeder data demo realistis (8 event, 8 order, 16 tiket)
 
 ## Setup
 
-Copy `env` to `.env` and tailor for your app, specifically the baseURL
-and any database settings.
+```bash
+# 1. Buat database
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS smartpass"
 
-## Important Change with index.php
+# 2. Install dependency
+composer install
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+# 3. Salin & sesuaikan konfigurasi environment
+cp env .env
+# edit .env: app.baseURL dan database.default.*
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+# 4. Migrasi + seed data demo
+php spark migrate
+php spark db:seed SmartpassSeeder
+```
 
-**Please** read the user guide for a better explanation of how CI4 works!
+## Menjalankan
 
-## Repository Management
+```bash
+php spark serve --port 8000
+```
 
-We use GitHub issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
+API tersedia di `http://localhost:8000/api/v1`, admin panel di `http://localhost:8000/admin`.
 
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
+## Akun Demo
 
-## Server Requirements
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| Customer | `customer@smartpass.id` | `password123` |
+| Officer | `officer@smartpass.id` | `password123` |
+| Admin (panel web) | `admin@smartpass.id` | `admin123` |
 
-PHP version 8.2 or higher is required, with the following extensions installed:
+Data seed tambahan: customer `andi.pratama@gmail.com`, `dewi.lestari@gmail.com`,
+`rian.hidayat@gmail.com` (password `password123`) dan officer `joko.officer@smartpass.id`.
+Akun `customer@smartpass.id` sengaja dibiarkan tanpa order agar alur pembelian pertama
+bisa diuji dari awal.
 
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
+## Endpoint API v1
 
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022.
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - The end of life date for PHP 8.1 was December 31, 2025.
-> - If you are still using below PHP 8.2, you should upgrade immediately.
-> - The end of life date for PHP 8.2 will be December 31, 2026.
+Semua endpoint terproteksi memakai header `Authorization: Bearer <token>`
+yang diperoleh dari `POST /api/v1/login`.
 
-Additionally, make sure that the following extensions are enabled in your PHP:
+| Method | Endpoint | Role | Keterangan |
+| :--- | :--- | :--- | :--- |
+| POST | `/api/v1/login` | publik | Login, mengembalikan Bearer token + profil user |
+| POST | `/api/v1/logout` | semua | Revoke token yang sedang dipakai |
+| GET | `/api/v1/events` | semua | Daftar katalog event |
+| POST | `/api/v1/orders` | customer | Buat order baru (`event_id`, `quantity`) |
+| POST | `/api/v1/orders/{id}/pay` | customer | Upload bukti bayar (multipart, field `payment_proof`) |
+| GET | `/api/v1/my-tickets` | customer | Daftar e-ticket milik user (terbit setelah order `paid`) |
+| POST | `/api/v1/tickets/validate` | officer | Validasi/check-in QR tiket (`ticket_code`) |
 
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+Koleksi request siap pakai tersedia di `SmartPass_API.postman_collection.json`.
+
+## Admin Panel
+
+Buka `http://localhost:8000/admin` dan login dengan akun admin.
+
+| Halaman | Isi |
+| :--- | :--- |
+| `/admin` | Dashboard: statistik event, order, tiket, check-in, pendapatan |
+| `/admin/events` | CRUD event (hapus diblokir jika sudah ada order) |
+| `/admin/orders` | Daftar order + detail & preview bukti transfer |
+| `/admin/tickets` | Daftar tiket + reset status `used` → `paid` |
+| `/admin/users` | Daftar user per role |
+
+## Testing
+
+```bash
+composer test
+# atau
+vendor/bin/phpunit
+```
+
+Test mencakup API (`tests/api`), admin panel (`tests/admin`), autentikasi session
+(`tests/session`), dan database (`tests/database`).
+
+## Struktur Direktori
+
+```
+app/
+├── Config/          # konfigurasi CI4 (routes, filters, database)
+├── Controllers/
+│   ├── Admin/       # controller admin panel (session-based)
+│   └── Api/V1/      # controller REST API v1 (token-based)
+├── Database/
+│   ├── Migrations/  # skema smartpass (users, api_tokens, events, orders, tickets)
+│   └── Seeds/       # SmartpassSeeder — data demo
+├── Filters/         # auth (Bearer token), adminauth (session admin)
+├── Models/          # UserModel, EventModel, OrderModel, TicketModel, ApiTokenModel
+└── Views/           # view admin panel
+public/              # document root — arahkan web server ke sini
+tests/               # PHPUnit test suite
+```
