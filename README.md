@@ -32,7 +32,11 @@ composer install
 cp env .env
 # edit .env: app.baseURL dan database.default.*
 
-# 4. Migrasi + seed data demo
+# 4. Isi database — pilih salah satu:
+# a) import backup SQL (tercepat, skema + data demo sekaligus)
+mysql -u root smartpass < db/smartpass.sql
+#    atau lewat phpMyAdmin/HeidiSQL: import file db/smartpass.sql
+# b) migrate + seed bawaan CI4 (hasilnya sama)
 php spark migrate
 php spark db:seed SmartpassSeeder
 ```
